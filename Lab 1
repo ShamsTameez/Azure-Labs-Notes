@@ -1,1 +1,81 @@
+Lab 01: Deploy and connect to a Windows Server VM in Azure
 
+Date: 7 December 2026
+Platform: CloudLearn sandbox (Azure)
+Study track: AZ-900, then AZ-104
+Status: ✅ Completed
+
+Objective
+
+Deploy a Windows Server virtual machine in Azure through the portal, then connect to it over RDP and finish configuring it.
+
+Final configuration
+Setting	Value
+VM name	cloudlabvm-01
+Image	Windows Server 2025 Datacenter, x64 Gen2
+Security type	Standard
+Size	Standard_D2as_v6 (2 vCPUs, 8 GiB RAM)
+Region	West US 2
+Availability	No infrastructure redundancy
+Inbound ports	RDP (3389), open for testing only
+Resource group	Lab-provided
+Steps
+In the Azure portal, went to Virtual machines → Create → Azure virtual machine.
+Filled in the Basics tab: subscription, resource group, VM name, region, image, size and administrator account.
+Reviewed the Disks, Networking and Management tabs and kept the defaults within the lab's limits.
+Ran Review + create, fixed the validation errors (see below) and deployed.
+Connected from macOS using Microsoft's Windows App (the replacement for Microsoft Remote Desktop) with the VM's public IP and the admin credentials.
+Finished setting up the server inside the RDP session.
+Issues and how I fixed them
+Issue 1: Validation failed on the Basics tab
+
+Symptom: Review + create showed "Validation failed. Required information is missing or not valid." with a red ✕ on the Basics tab. Networking later showed one too.
+
+Cause: The VM size from the lab instructions, Standard_D2s_v3, failed with:
+
+This size is currently unavailable in westus2 for this subscription:
+NotAvailableForSubscription.
+
+That's a subscription and region capacity restriction, not a mistake in the form.
+
+Fix: Chose a different size through See all sizes. I also checked that the Networking tab's virtual network was in the same region as the VM.
+
+Issue 2: Deployment blocked by Azure Policy
+
+Symptom: The deployment failed with InvalidTemplateDeployment / RequestDisallowedByPolicy.
+
+Cause: A deny policy assigned to the lab's resource group only allowed one VM SKU. My second choice, Standard_F2as_v6, wasn't on the list. The relevant part of the error:
+
+json
+"expression": "Microsoft.Compute/virtualMachines/sku.name",
+"expressionValue": "Standard_F2as_v6",
+"targetValue": ["Standard_D2as_v6"],
+"operator": "In",
+"policyDefinitionEffect": "deny"
+
+The policy parameters in the error also listed the rest of the lab's limits:
+
+Allowed regions: westus, eastus, canadacentral, westus2
+Allowed VM SKUs: Standard_D2as_v6
+Disks: max 128 GB, at most 1 data disk, Standard HDD, Standard SSD or Premium SSD only
+Public IP: Standard SKU only
+Allowed resource types: VMs, disks, NICs, NSGs, public IPs, VNets and subnets, auto-shutdown schedules
+
+Fix: Changed the size to Standard_D2as_v6. The deployment then succeeded.
+
+Note: RDP open to the internet
+
+The portal warned that RDP was open to the internet. That's acceptable in a short-lived sandbox, but in production I'd limit the source IP in the NSG rule, or use Azure Bastion or a VPN instead.
+
+What I learned
+Lab instructions can fall behind the environment. The error messages were more accurate than the guide.
+Read the error. The policy JSON showed exactly which rule failed, what value I'd sent and what was allowed.
+VM size availability depends on region and subscription. A size can be valid in Azure generally and still be unavailable in a given region for a given subscription.
+Azure Policy in practice: the deny effect blocks non-compliant resources at deployment time. It covers the AZ-900 governance topic, seen working rather than just defined.
+Keep resources in one region. The VM and its virtual network must be in the same region.
+RDP from macOS: Windows App handles RDP connections to Azure VMs.
+Next steps
+[ ] Restrict RDP to my own IP with an NSG rule
+[ ] Try the same deployment with Azure CLI or PowerShell
+[ ] Set up auto-shutdown to control cost
+[ ] Clean up resources after the lab
