@@ -1,0 +1,79 @@
+Lab 02: Deploy an Amazon EC2 instance in AWS
+
+Date: 7 December 2026
+Platform: CloudLearn sandbox (AWS)
+Learning path: Cloud Foundations: Azure & AWS Essentials
+Status: ✅ Completed
+
+Objective
+
+Launch a Linux virtual machine (EC2 instance) in AWS and connect to it.
+
+Final configuration
+Setting	Value
+Name	my-ec2-instance
+AMI (image)	Amazon Linux 2023
+Instance type	t2.micro
+Region / AZ	US East (N. Virginia), us-east-1d
+Key pair	my-ec2-key (RSA, .pem)
+Network	Default VPC, public IPv4 address assigned
+Connection method	EC2 Instance Connect (browser-based SSH)
+Steps
+Opened EC2 → Instances → Launch instances in the AWS console.
+Named the instance and chose the Amazon Linux 2023 AMI.
+Picked t2.micro as the instance type.
+Created a new key pair (my-ec2-key, RSA, .pem format) and downloaded it. AWS only lets you download it once.
+Kept the default VPC and subnet with a public IP, and allowed SSH in the security group.
+Launched the instance. The console confirmed: "Successfully initiated launch of instance."
+Waited for Instance state: Running. The status checks were still Initializing at first.
+Selected the instance, clicked Connect and used EC2 Instance Connect.
+Reached the shell prompt as ec2-user.
+[ec2-user@ip-172-31-18-121 ~]$
+Issues and how I handled them
+Issue 1: "Unable to verify the host key"
+
+Symptom: When I connected through EC2 Instance Connect, AWS showed a warning instead of opening the terminal:
+
+Functional cookies are disabled, so EC2 Instance Connect can't compare this instance's host key with previously saved keys.
+
+It displayed the instance's SHA256 host key fingerprint and asked whether to continue.
+
+Cause: My browser blocks functional cookies, so the console couldn't remember host keys it had seen before. The warning itself is part of SSH's normal protection against man-in-the-middle attacks. The client checks that the server is the same one it connected to last time.
+
+Decision: This was the first connection to a brand-new instance I'd just launched in an isolated sandbox, so there was no earlier key to compare against. The risk was minimal, so I chose Yes. In production I'd check the fingerprint against one taken from a trusted source (for example, the instance's console output) before connecting.
+
+Optional fix: Allow functional cookies for the AWS console so Instance Connect can save known host keys.
+
+Note: status check "Initializing"
+
+The instance showed Running while its status checks were still Initializing. "Running" means the VM has started. The status checks confirm that the host and operating system are healthy. It's best to wait for 2/2 checks passed before relying on the instance.
+
+Note: keeping the private key safe
+
+The .pem file is the private key for SSH access, and anyone who has it can log in. It never goes into a Git repository or gets shared, even for a sandbox instance. On macOS/Linux, the file needs restricted permissions before the SSH client will use it:
+
+bash
+chmod 400 my-ec2-key.pem
+ssh -i my-ec2-key.pem ec2-user@<public-ip>
+Azure ↔ AWS comparison (from Lab 01)
+Concept	Azure	AWS
+Virtual machine	Virtual Machine	EC2 instance
+Image	Image (Marketplace)	AMI
+Size	VM size (Standard_D2as_v6)	Instance type (t2.micro)
+Firewall	Network security group	Security group
+Network	Virtual network	VPC
+Login (this lab)	Username + password over RDP	Key pair over SSH
+Browser connection	Azure Bastion	EC2 Instance Connect
+
+What I learned
+Launching a VM works much the same way in Azure and AWS. Mostly the names change.
+SSH host keys and why the client warns when it can't verify one: trust on first use, and the risk of man-in-the-middle attacks.
+The difference between instance state (Running) and status checks (healthy).
+A private key is a credential: download it once, store it securely and never commit it.
+EC2 Instance Connect gives you a shell from the browser without handling the key locally.
+Next steps
+[ ] Connect from my Mac's terminal with ssh -i instead of the browser
+[ ] Restrict the SSH rule in the security group to my own IP
+[ ] Install and serve a basic web page (for example nginx) from the instance
+[ ] Terminate the instance when finished
+
