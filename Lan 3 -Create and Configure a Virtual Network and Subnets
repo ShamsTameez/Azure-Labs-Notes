@@ -1,0 +1,59 @@
+# Azure Lab: Create and Configure a Virtual Network and Subnets
+
+## Overview
+I built an Azure Virtual Network (VNet) with two subnets in the Azure Portal. I worked through how CIDR notation sets IP ranges, then looked at the VNet's security and connectivity options.
+
+## Objectives
+- Create a Virtual Network in Azure
+- Define subnets within the VNet
+- Understand CIDR notation and IP address ranges
+- Check the address space and subnets in the Azure Portal
+
+## Configuration
+| Setting | Value |
+|---|---|
+| VNet name | lab-vnet |
+| Region | East US |
+| Address space | 10.0.0.0/16 (65,536 addresses) |
+| Subnet: default | 10.0.0.0/24 (256 addresses) |
+| Subnet: default2 | 10.0.1.0/24 (256 addresses) |
+
+## Steps
+1. Searched for **Virtual networks** in the Azure Portal and selected **+ Create**.
+2. **Basics:** chose the subscription and resource group, named the VNet `lab-vnet`, and set the region to East US.
+3. **Security:** reviewed the options (Bastion, Firewall, DDoS) and left them at their defaults.
+4. **IP Addresses:** reviewed the default `10.0.0.0/16` address space and `default` subnet, then added a second subnet (`default2`).
+5. **Review + create:** checked the settings and deployed.
+6. **Overview > Capabilities:** reviewed DDoS Protection, Azure Firewall, Peerings, Defender for Cloud and Private Endpoints.
+7. **Monitoring > Diagram:** checked the network layout visually.
+
+## Key concepts: CIDR
+- An IPv4 address has 32 bits, split into four 8-bit octets.
+- `/16` fixes the first 16 bits (`10.0`), which leaves 16 bits for hosts: 2^16 = **65,536** addresses.
+- `/24` fixes the first 24 bits (`10.0.0`), which leaves 8 bits: 2^8 = **256** addresses.
+- A `/16` can be split into 256 separate `/24` subnets.
+- Azure reserves 5 addresses in every subnet (network, gateway, 2 for DNS, broadcast), so a `/24` has **251** usable addresses.
+
+## Why subnets matter
+Subnets divide a network into segments, such as web, app and database tiers. Each segment can have its own NSG rules, route tables and access policies. This limits how far an attacker can move if one segment is compromised, and it keeps the network easier to manage as it grows.
+
+## Capabilities reviewed
+| Feature | Purpose |
+|---|---|
+| DDoS Protection | Mitigates volumetric attacks |
+| Azure Firewall | Managed stateful L3–L7 firewall |
+| Peerings | Connects VNets privately |
+| Defender for Cloud | Threat protection and security posture management |
+| Private Endpoints | Private access to PaaS services over the Azure backbone |
+
+All five showed **Not configured**. That's expected, because they're optional features you enable based on your requirements.
+
+## Screenshots
+_Add: VNet overview, Subnets blade, Capabilities tab, Diagram view_
+
+## Takeaways
+- Plan the address space before you deploy, because it's hard to change once resources are connected.
+- Make sure address spaces don't overlap if you might peer VNets or connect to on-premises networks later.
+- Segmenting with subnets is the basis for applying security controls such as NSGs.
+
+**Relevant to:** AZ-104 (Azure Administrator Associate)
