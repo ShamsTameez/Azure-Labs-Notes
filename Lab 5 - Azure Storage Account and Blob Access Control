@@ -1,0 +1,120 @@
+# Lab 5: Azure Storage Account and Blob Access Control
+
+Deploying an Azure Storage account and testing private, anonymous and SAS access to a blob.
+
+**Platform:** Microsoft Azure
+**Services:** Storage accounts, Blob Storage
+**Exam relevance:** AZ-900 (storage, security), AZ-104 (configure access to storage)
+
+---
+
+## Objective
+
+- Deploy a general-purpose v2 storage account
+- Create a blob container and upload a file
+- Compare how the blob responds to a request without sign-in under each access level
+- Grant time-limited access to a private blob with a Shared Access Signature (SAS)
+
+## Environment
+
+| Setting | Value |
+| --- | --- |
+| Region | East US |
+| Performance | Standard |
+| Redundancy | LRS |
+| Primary service | Azure Blob Storage |
+| Container | `demo-container` |
+
+## Steps
+
+### 1. Create the storage account
+
+1. **Storage accounts** → **+ Create**
+2. **Basics:** set the region, performance and redundancy as above
+3. **Advanced:** enable *Allow enabling anonymous access on individual containers*
+4. Review the **Networking** and **Data protection** tabs → **Review + create**
+
+> Storage account names become part of a public DNS name (`<name>.blob.core.windows.net`), so they must be unique across all of Azure: 3–24 characters, lowercase letters and numbers only.
+
+### 2. Create a private container and upload a blob
+
+1. **Data storage** → **Containers** → **+ Container**
+2. Name: `demo-container`, anonymous access level: **Private**
+3. Upload a file and copy its URL from the blob's **Overview**
+
+### 3. Test the access levels
+
+Opened the blob URL in a private browser window (not signed in) under each setting:
+
+| Access level | Request | Response |
+| --- | --- | --- |
+| Private | Blob URL | `404 ResourceNotFound` |
+| Container | Blob URL | `200 OK`: blob served |
+| Private | Blob URL + SAS token | `200 OK`: blob served |
+
+### 4. Generate a SAS
+
+1. Container set back to **Private**
+2. Blob → **Generate SAS**
+3. Permissions: **Read**; start time backdated by one day; protocol: **HTTPS only**
+4. **Generate SAS token and URL** → opened the **Blob SAS URL**
+
+```
+https://<account>.blob.core.windows.net/demo-container/<blob>?sp=r&st=...&se=...&spr=https&sv=...&sr=b&sig=...
+```
+
+| Parameter | Meaning |
+| --- | --- |
+| `sp` | Permissions (`r` = read) |
+| `st` / `se` | Start / expiry (UTC) |
+| `spr` | Protocol |
+| `sr` | Resource type (`b` = blob) |
+| `sig` | Signature |
+
+## Findings
+
+### Private blobs return 404, not 403
+
+An anonymous request to a private blob returns `ResourceNotFound`, not "access denied". Azure won't confirm that the resource exists to someone who isn't authorised, which stops people probing for valid paths.
+
+**When troubleshooting:** if a blob you know exists returns 404, check authorisation before the URL.
+
+### Anonymous access is controlled at two levels
+
+1. **Account:** *Allow Blob anonymous access*
+2. **Container:** *Private* / *Blob* / *Container*
+
+The account setting overrides every container. In production it should be off, and Azure Policy can enforce that.
+
+### A key-signed SAS can't be revoked on its own
+
+A service SAS signed with an account key stays valid until it expires. The only way to cancel it early is to rotate the key, which also breaks everything else using that key. Alternatives:
+
+- **Stored access policy:** edit or delete the policy to revoke every SAS linked to it
+- **User delegation SAS:** signed through Microsoft Entra ID instead of the account key (Microsoft's recommended option)
+
+### Backdate the SAS start time
+
+Clock differences between client and server can make a SAS that starts "now" fail for its first few minutes.
+
+## What I learned
+
+- Network rules control who can **reach** the account. Access levels and authentication control who can **read** the data.
+- Access keys are full-control credentials for the whole account. Two exist so they can be rotated without downtime.
+- Choose the access level that fits the job:
+
+| Need | Approach |
+| --- | --- |
+| Application access | Entra ID + RBAC (*Storage Blob Data Reader*) |
+| Temporary external sharing | User delegation SAS, read-only, short expiry |
+| Sharing you may need to revoke | SAS + stored access policy |
+| Public static content | Dedicated account / Azure CDN or Front Door |
+| Default | Anonymous access disabled at account level |
+
+## Next steps
+
+- [ ] Repeat with Azure CLI (`az storage account create`, `az storage container create`, `az storage blob generate-sas`)
+- [ ] Generate a user delegation SAS with Entra ID
+- [ ] Create a stored access policy and revoke a SAS through it
+- [ ] Assign *Storage Blob Data Reader* and test access through RBAC
+- [ ] Clean up resources
