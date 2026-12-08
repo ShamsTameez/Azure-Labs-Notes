@@ -1,0 +1,49 @@
+# AWS Lab: Deploying an EC2 Instance in a Custom VPC
+
+## Overview
+I launched an EC2 instance into a custom VPC and subnet, then showed how connectivity depends on the route table. SSH timed out before I added an internet route, and it worked after.
+
+## Environment
+| Setting | Value |
+|---|---|
+| Region | us-east-1 (N. Virginia) |
+| VPC | cloudlearn-lab-vpc (10.0.0.0/16) |
+| Subnet | cloudlearn-lab-subnet |
+| Instance | lab-ec2-instance, t2.micro, Amazon Linux |
+| Private IP | 10.0.1.243 |
+| Route table | lab-route-table |
+| Key pair | lab-ec2-key.pem |
+
+## Steps
+1. Launched an EC2 instance (t2.micro) into the custom VPC and subnet with a public IP auto-assigned.
+2. Tried to SSH in. **Result: `Operation timed out`.**
+3. Added a route to lab-route-table: `0.0.0.0/0 → Internet Gateway (igw-…)`.
+4. Tried SSH again. **Result: connected.**
+
+## Before and after
+| | Route table | SSH result |
+|---|---|---|
+| Before | `10.0.0.0/16 → local` only | Timed out |
+| After | `+ 0.0.0.0/0 → igw` | Connected ✅ |
+
+## Troubleshooting log
+| Issue | Cause | Fix |
+|---|---|---|
+| `ec2:RunInstances` explicit deny | The lab IAM policy only allows certain launch settings | Matched the lab's required config (t2.micro, approved AMI) |
+| `Identity file … not accessible` | Ran ssh from `~` while the key was in Downloads | `cd ~/Downloads` |
+| `Could not resolve hostname ec2-public-ip` | Used the placeholder from the docs | Used the real public IP |
+| `Operation timed out` | No internet route on the subnet (expected) | Added `0.0.0.0/0 → IGW` |
+| `UNPROTECTED PRIVATE KEY FILE` (0644) | SSH refuses keys other users can read | `chmod 400 lab-ec2-key.pem` |
+
+## Key concepts
+- **A public IP isn't enough.** A subnet is only "public" if its route table sends `0.0.0.0/0` to an Internet Gateway.
+- **The local route** (`10.0.0.0/16 → local`) handles traffic inside the VPC. It's created automatically and can't be removed.
+- **Security groups** are stateful firewalls at the instance level. Inbound port 22 has to be allowed for SSH.
+- **Key permissions:** SSH rejects private keys that other users can read.
+- **IAM explicit deny** always overrides an allow.
+
+## Screenshots
+_Add: timeout before, route table after, successful SSH login_
+
+## Takeaways
+Network reachability in AWS has several layers: route table → NACL → security group → OS/key. When a connection fails, check each layer in turn.
