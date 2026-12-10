@@ -1,0 +1,43 @@
+# Azure Lab: Securing a Two-Tier App with NSGs and ASGs
+
+## Overview
+Locked down a web + database architecture in Azure using Application Security Groups (role-based grouping) and a Network Security Group (subnet-level firewall), following least privilege.
+
+## Architecture
+| Tier | VM / NIC | Subnet | Private IP | ASG |
+|---|---|---|---|---|
+| Web | vml-web / nic-web | snet-web | 10.0.1.4 | asg-web |
+| Database | vml-db / nic-db | snet-db | 10.0.2.4 | asg-db |
+
+NSG **nsg-lab** is associated with both subnets.
+
+## Steps
+### 1. Application Security Groups
+- Created `asg-web` and `asg-db`, then attached each VM's NIC to its tier.
+
+### 2. Network Security Group
+- Created `nsg-lab` and associated it with `snet-web` and `snet-db`.
+- Reviewed the default rules: AllowVnetInBound (65000), AllowAzureLoadBalancerInBound (65001), DenyAllInBound (65500), plus the matching outbound defaults. With these, everything from the internet is denied by default.
+
+### 3. Custom inbound rules
+| Priority | Name | Source | Destination | Port | Action |
+|---|---|---|---|---|---|
+| 100 | allow-http-from-internet | Any | asg-web | 80/TCP | Allow |
+| 110 | allow-database-web | asg-web | asg-db | 1433/TCP | Allow |
+| 120 | deny-database-all | Any | asg-db | 1433/TCP | Deny |
+
+**Result**
+- Internet → Web: allowed (100)
+- Web → DB: allowed (110)
+- Internet / other VNet → DB: denied (120). This overrides the permissive AllowVnetInBound default.
+
+## Key takeaways
+- Lower priority number = evaluated first. Put specific allows above broad denies.
+- AllowVnetInBound is too permissive for a database, so add an explicit deny.
+- ASGs scale: a new VM added to asg-web inherits every rule automatically.
+
+## Troubleshooting note
+The lab's web VM didn't respond on HTTP or SSH even before any NSG existed. I confirmed the VM was Running, with no NSG and no effective rules, and tried other browsers and networks. That pointed to a fault in the provisioned environment, so I reported it and verified the rule configuration in the portal instead of through the app.
+
+## Skills
+Azure networking · NSG · ASG · Least privilege · Rule priority design · Troubleshooting
